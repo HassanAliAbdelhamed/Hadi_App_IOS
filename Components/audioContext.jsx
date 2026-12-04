@@ -1,5 +1,5 @@
 // context/audioContext.js
-import React, { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from "react";
 import TrackPlayer, {
   useProgress,
   State,
@@ -8,8 +8,11 @@ import TrackPlayer, {
   useTrackPlayerEvents,
 } from "react-native-track-player";
 
+import { Alert } from 'react-native';
+import { ensurePlayerReady } from '../service/playerSession';
+
 const AudioContext = createContext();
-const TRACK_CHANGED_EVENTS = [Event.PlaybackActiveTrackChanged];
+const PLAYER_EVENTS = [Event.PlaybackActiveTrackChanged, Event.PlaybackError];
 
 export const AudioProvider = ({ children }) => {
   const [playerReady, setPlayerReady] = useState(false);
@@ -17,11 +20,13 @@ export const AudioProvider = ({ children }) => {
   const [currentInfo, setCurrentInfo] = useState(null);
   const [isExpanded, setIsExpanded] = useState(false);
   const progress = useProgress();
-  const setupAttempted = useRef(false);
-  const playerSetupTimeout = useRef(null);
+
 
   const updateCurrentInfo = useCallback((track) => {
-    if (!track) return;
+    if (!track) {
+      setCurrentInfo(null);
+      return;
+    }
 
     setCurrentInfo({
       id: track.id,
@@ -30,81 +35,25 @@ export const AudioProvider = ({ children }) => {
       title: track.title,
       image: track.artwork,
       qaree: track.artist,
+      isLiveStream: Boolean(track.isLiveStream),
     });
   }, []);
 
-  // Initialize TrackPlayer
   useEffect(() => {
-    if (setupAttempted.current) return;
-    setupAttempted.current = true;
-
-    const setupPlayer = async () => {
-      try {
-        console.log("Initializing TrackPlayer...");
-
-        // Try to get current track — if it works, player is already setup
-        // NOTE: RNTP v5 uses getActiveTrack() instead of deprecated getCurrentTrack()
-        try {
-          await TrackPlayer.getActiveTrack();
-          console.log("TrackPlayer already initialized");
-          await TrackPlayer.reset();
-          setPlayerReady(true);
-          return;
-          } catch (_e) {
-          // Player not setup yet, continue with setup
-        }
-
-        // Setup player
-        await TrackPlayer.setupPlayer({ waitForBuffer: true }).catch(err => {
-          console.log("Setup error (continuing anyway):", err.message);
-        });
-
-        // Playback is session-only; downloaded files and favorites are separate storage.
-        await TrackPlayer.reset();
-
-        console.log("TrackPlayer initialized");
-        setPlayerReady(true);
-      } catch (e) {
-        console.warn("Error initializing TrackPlayer:", e.message);
-        // Set ready anyway to prevent app freeze
-        setPlayerReady(true);
-      }
-    };
-
-    // Don't wait for setup — run in background
-    setupPlayer();
-
-    // Force ready after 3 seconds max — always call setPlayerReady(true)
-    playerSetupTimeout.current = setTimeout(() => {
-      console.log("Player setup timeout - forcing ready state");
-      setPlayerReady(true);
-    }, 3000);
-
-    return () => {
-      if (playerSetupTimeout.current) {
-        clearTimeout(playerSetupTimeout.current);
-      }
-    };
+    let active = true;
+    ensurePlayerReady()
+      .then(() => { if (active) setPlayerReady(true); })
+      .catch((error) => console.warn('Audio initialization failed:', error.message));
+    return () => { active = false; };
   }, []);
 
-  useTrackPlayerEvents(
-    TRACK_CHANGED_EVENTS,
-    async (event) => {
-      if (event.index == null) {
-        return;
-      }
-
-      try {
-        const track = await TrackPlayer.getTrack(event.index);
-
-        if (track) {
-          updateCurrentInfo(track);
-        }
-      } catch (e) {
-        console.warn("Error fetching track:", e.message);
-      }
+  useTrackPlayerEvents(PLAYER_EVENTS, (event) => {
+    if (event.type === Event.PlaybackError) {
+      Alert.alert('تعذر تشغيل الصوت', 'تعذر تحميل التلاوة. تحقق من اتصال الإنترنت ثم حاول مرة أخرى.');
+      return;
     }
-  );
+    updateCurrentInfo(event.track);
+  });
 
   // Fetch current track info when player is ready
   useEffect(() => {
@@ -127,10 +76,11 @@ export const AudioProvider = ({ children }) => {
 
   const togglePlayPause = useCallback(async () => {
     try {
-      // Use playbackState from hook instead of deprecated TrackPlayer.getState()
+      await ensurePlayerReady();
       if (playbackState?.state === State.Playing) {
         await TrackPlayer.pause();
       } else {
+        if (playbackState?.state === State.Error) await TrackPlayer.retry();
         await TrackPlayer.play();
       }
     } catch (e) {
@@ -140,11 +90,13 @@ export const AudioProvider = ({ children }) => {
 
   const seekTo = useCallback(async (value) => {
     try {
-      await TrackPlayer.seekTo(value);
+      if (currentInfo?.isLiveStream || !Number.isFinite(value)) return;
+      const limit = progress.duration > 0 ? progress.duration : Math.max(0, value);
+      await TrackPlayer.seekTo(Math.min(limit, Math.max(0, value)));
     } catch (e) {
       console.warn("Error seeking:", e.message);
     }
-  }, []);
+  }, [currentInfo?.isLiveStream, progress.duration]);
 
   const isPlaying = playbackState?.state === State.Playing;
   const contextValue = useMemo(() => ({

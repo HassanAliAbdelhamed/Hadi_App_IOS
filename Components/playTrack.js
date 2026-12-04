@@ -1,42 +1,9 @@
-import TrackPlayer, { Capability } from "react-native-track-player";
+import TrackPlayer from "react-native-track-player";
+import { Alert } from 'react-native';
+import { enqueueUpcomingSurahs } from "../service/surahPlayback";
 import {
-  beginPlaybackGeneration,
-  enqueueUpcomingSurahs,
-} from "../service/surahPlayback";
-
-let isPlayerSetup = false;
-
-async function ensurePlayerOptions() {
-  if (isPlayerSetup) {
-    return;
-  }
-
-  try {
-    await TrackPlayer.updateOptions({
-      capabilities: [
-        Capability.Play,
-        Capability.Pause,
-        Capability.Stop,
-        Capability.SeekTo,
-        Capability.SkipToNext,
-        Capability.SkipToPrevious,
-      ],
-      compactCapabilities: [
-        Capability.Play,
-        Capability.Pause,
-        Capability.SkipToNext,
-        Capability.SkipToPrevious,
-      ],
-      alwaysPauseOnInterruption: true,
-      android: {
-        appKilledPlaybackBehavior: "continue-playback",
-      },
-    });
-    isPlayerSetup = true;
-  } catch (e) {
-    console.warn("Error updating player options:", e.message);
-  }
-}
+  beginPlaybackGeneration, ensurePlayerReady, isCurrentGeneration, runPlayerMutation,
+} from '../service/playerSession';
 
 export default async function playTrack({
   swaraId,
@@ -50,14 +17,13 @@ export default async function playTrack({
   SwaraTitle,
   QareTitle,
 }) {
+  const generation = beginPlaybackGeneration();
   try {
     if (!audioSrc || swaraId == null) {
-      console.warn("Cannot play track without an audio URL and surah ID");
-      return;
+      throw new Error('Missing audio URL or surah ID');
     }
 
-    const generation = beginPlaybackGeneration();
-    await ensurePlayerOptions();
+    await ensurePlayerReady();
 
     const currentTrack = {
       id: swaraId,
@@ -70,19 +36,31 @@ export default async function playTrack({
       title: SwaraTitle,
       artist: QareTitle,
       artwork: image,
+      isLiveStream: QareTitle === 'مباشر',
     };
 
-    await TrackPlayer.reset();
-    await TrackPlayer.add([currentTrack]);
-    await TrackPlayer.play();
-    console.log("Playing track:", SwaraTitle);
+    const started = await runPlayerMutation(async () => {
+      if (!isCurrentGeneration(generation)) return false;
+      await TrackPlayer.reset();
+      if (!isCurrentGeneration(generation)) return false;
+      await TrackPlayer.add([currentTrack]);
+      if (!isCurrentGeneration(generation)) return false;
+      await TrackPlayer.play();
+      return true;
+    });
+    if (!started) return false;
 
     if (qareId != null) {
       enqueueUpcomingSurahs(currentTrack, generation).catch((error) => {
         console.warn("Error queueing upcoming Surahs:", error.message);
       });
     }
+    return true;
   } catch (e) {
     console.warn("Error playing audio:", e.message);
+    if (isCurrentGeneration(generation)) {
+      Alert.alert('تعذر تشغيل الصوت', 'تحقق من اتصال الإنترنت ثم حاول تشغيل التلاوة مرة أخرى.');
+    }
+    return false;
   }
 }

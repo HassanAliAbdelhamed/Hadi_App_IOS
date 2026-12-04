@@ -165,7 +165,7 @@ const QariSpinnerScreen = () => {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: AllColors.BlackBackgroundColor }}>
+    <SafeAreaView edges={[]} style={{ flex: 1, backgroundColor: AllColors.BlackBackgroundColor }}>
       <View style={styles.container}>
         <Text style={styles.stageTitle}>
           {stage === 'qari' ? 'إختيار القارئ' : 'إختيار السورة'}

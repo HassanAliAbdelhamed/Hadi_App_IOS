@@ -1,3 +1,5 @@
+import { fetchWithTimeout } from '../../service/apiFetch';
+
 const BASE_URL = "https://ayaaplus.runasp.net/api";
 
 const extractArray = (data) => {
@@ -156,7 +158,6 @@ const normalizeRwayah = (item) => {
 };
 
 const normalizeQareDetails = (data, qareId) => {
-  console.log("Qare details response:", data);
 
   const rootData =
     data?.qare ??
@@ -233,7 +234,7 @@ const normalizeQareDetails = (data, qareId) => {
 // Get All Quraa
 export const getAllQuraa = async () => {
   try {
-    const response = await fetch(
+    const response = await fetchWithTimeout(
       `${BASE_URL}/Quraa/All`
     );
 
@@ -258,7 +259,7 @@ export const getAllQuraa = async () => {
 // Get All Quraa that read all suar
 export const getQuraaReadAllSuar = async () => {
   try {
-    const response = await fetch(
+    const response = await fetchWithTimeout(
       `${BASE_URL}/Quraa/ReadAllSurahs`
     );
 
@@ -282,7 +283,7 @@ export const getQuraaReadAllSuar = async () => {
 // Get Quraa By Nationality
 export const getMostListenedQuraa = async () => {
   try {
-    const response = await fetch(
+    const response = await fetchWithTimeout(
       `${BASE_URL}/Quraa/MostListened`
     );
 
@@ -310,7 +311,7 @@ export const getQuraaByNationality = async (
   nationalityId
 ) => {
   try {
-    const response = await fetch(
+    const response = await fetchWithTimeout(
       `${BASE_URL}/Quraa/Nationality/${nationalityId}`
     );
 
@@ -337,7 +338,7 @@ export const getQuraaByNationality = async (
 // Get All Nationalities
 export const getAllNationalities = async () => {
   try {
-    const response = await fetch(
+    const response = await fetchWithTimeout(
       `${BASE_URL}/Nationality/All`
     );
 
@@ -364,7 +365,7 @@ export const getAllNationalities = async () => {
 // Today Recitation
 export const getTodayRecitation = async () => {
   try {
-    const response = await fetch(
+    const response = await fetchWithTimeout(
       `${BASE_URL}/Swar/Today`
     );
 
@@ -398,7 +399,7 @@ export const getTodayRecitation = async () => {
 // All suar
 export const getAllsuar = async () => {
   try {
-    const response = await fetch(
+    const response = await fetchWithTimeout(
       `${BASE_URL}/Swar/AllSuar`
     );
 
@@ -425,7 +426,7 @@ export const getRandomSuarOfQare = async (
   qareId
 ) => {
   try {
-    const response = await fetch(
+    const response = await fetchWithTimeout(
       `${BASE_URL}/Swar/Random/${qareId}`
     );
 
@@ -452,7 +453,7 @@ export const getRandomSuarOfQare = async (
 // Random Quraa
 export const GetRandomQuraa = async () => {
   try {
-    const response = await fetch(
+    const response = await fetchWithTimeout(
       `${BASE_URL}/Quraa/RandomQuraa`
     );
 
@@ -496,7 +497,7 @@ export const getSwarByQare = async (
   qareId
 ) => {
   try {
-    const response = await fetch(
+    const response = await fetchWithTimeout(
       `${BASE_URL}/Swar/${qareId}`
     );
 

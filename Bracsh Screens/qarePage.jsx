@@ -22,6 +22,7 @@ import SearchInput from "../Components/SearchInput";
 import SwaraCard from "../Components/swaraCard";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AllColors from "../assets/Colors";
+import useBottomContentInset from "../Components/useBottomContentInset";
 
 function QarePage() {
   const { id } = useRoute().params ?? {};
@@ -32,6 +33,7 @@ function QarePage() {
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const bottomContentInset = useBottomContentInset();
 
   const loadQare = useCallback(async () => {
     setLoading(true);
@@ -142,7 +144,7 @@ function QarePage() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: AllColors.BlackBackgroundColor }}>
+    <SafeAreaView edges={[]} style={{ flex: 1, backgroundColor: AllColors.BlackBackgroundColor }}>
       <View style={styles.container}>
         <FlatList
           data={visibleSwar}
@@ -151,7 +153,7 @@ function QarePage() {
             `${item.id ?? index}`
           }
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.list}
+          contentContainerStyle={[styles.list, { paddingBottom: bottomContentInset }]}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -294,7 +296,6 @@ const styles = StyleSheet.create({
 
   list: {
     padding: 16,
-    paddingBottom: 28,
   },
 
   profileCard: {
@@ -336,12 +337,14 @@ const styles = StyleSheet.create({
   },
 
   eyebrow: {
+    alignSelf: "flex-start",
     color: Colors.greenColor,
     fontSize: 13,
     fontFamily: "Cairo",
   },
 
   title: {
+    alignSelf: "flex-start",
     color: Colors.whiteColor,
     fontSize: 23,
     fontWeight: "700",
@@ -368,6 +371,7 @@ const styles = StyleSheet.create({
   },
 
   sectionTitle: {
+    alignSelf: "flex-start",
     color: Colors.whiteColor,
     fontSize: 17,
     fontWeight: "700",
@@ -375,6 +379,8 @@ const styles = StyleSheet.create({
   },
 
   description: {
+    alignSelf: "flex-start",
+    writingDirection: "rtl",
     color: Colors.darkwhiteColor,
     fontSize: 14,
     lineHeight: 25,
@@ -425,9 +431,11 @@ const styles = StyleSheet.create({
 
   headingTitle: {
     flex: 1,
+    marginEnd: 12,
   },
 
   selectedRwayah: {
+    alignSelf: "flex-start",
     color: Colors.greenColor,
     fontSize: 12,
     fontFamily: "Cairo",

@@ -17,7 +17,6 @@
       "buildNumber": "1",
       "infoPlist": {
         "UIBackgroundModes": [
-          "audio",
           "audio"
         ],
         "CFBundleDevelopmentRegion": "ar",

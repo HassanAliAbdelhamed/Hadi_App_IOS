@@ -1,20 +1,11 @@
-import TrackPlayer, { State } from "react-native-track-player";
+import TrackPlayer from "react-native-track-player";
 import { getSwarByQare } from "../assets/Apis/quraaApi";
+import { getPlaybackGeneration, isCurrentGeneration, runPlayerMutation } from './playerSession';
 
-let playGeneration = 0;
 let nextTrackInProgress = false;
 
 const padSurahFileName = (surahNumber) =>
   `${String(surahNumber).padStart(3, "0")}.mp3`;
-
-export function beginPlaybackGeneration() {
-  playGeneration += 1;
-  return playGeneration;
-}
-
-function isCurrentGeneration(generation) {
-  return generation == null || generation === playGeneration;
-}
 
 function findRewayah(qare, track) {
   return (
@@ -121,7 +112,9 @@ export async function enqueueUpcomingSurahs(currentTrack, generation) {
     return;
   }
 
-  await TrackPlayer.add(upcomingTracks);
+  await runPlayerMutation(async () => {
+    if (isCurrentGeneration(generation)) await TrackPlayer.add(upcomingTracks);
+  });
 }
 
 async function startTracks(tracks, generation) {
@@ -129,19 +122,14 @@ async function startTracks(tracks, generation) {
     return;
   }
 
-  await TrackPlayer.reset();
-  if (!isCurrentGeneration(generation)) {
-    return;
-  }
-
-  await TrackPlayer.add(tracks);
-  await TrackPlayer.play();
-
-  const nextPlaybackState = await TrackPlayer.getPlaybackState();
-  if (nextPlaybackState?.state !== State.Playing) {
-    await new Promise((resolve) => setTimeout(resolve, 150));
+  await runPlayerMutation(async () => {
+    if (!isCurrentGeneration(generation)) return;
+    await TrackPlayer.reset();
+    if (!isCurrentGeneration(generation)) return;
+    await TrackPlayer.add(tracks);
+    if (!isCurrentGeneration(generation)) return;
     await TrackPlayer.play();
-  }
+  });
 }
 
 export async function playFollowingSurah(endedEvent) {
@@ -150,7 +138,7 @@ export async function playFollowingSurah(endedEvent) {
   }
 
   nextTrackInProgress = true;
-  const generation = beginPlaybackGeneration();
+  const generation = getPlaybackGeneration();
 
   try {
     const queue = await TrackPlayer.getQueue();

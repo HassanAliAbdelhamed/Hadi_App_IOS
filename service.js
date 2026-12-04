@@ -50,6 +50,16 @@ async function services() {
     TrackPlayer.addEventListener(Event.RemoteStop, handleStop);
     TrackPlayer.addEventListener(Event.RemoteNext, handleNext);
     TrackPlayer.addEventListener(Event.RemotePrevious, handlePrevious);
+    TrackPlayer.addEventListener(Event.RemoteSeek, async ({ position }) => {
+      try {
+        const track = await TrackPlayer.getActiveTrack();
+        if (!track?.isLiveStream && Number.isFinite(position)) {
+          await TrackPlayer.seekTo(Math.max(0, position));
+        }
+      } catch (error) {
+        console.warn('Error seeking from remote control:', error.message);
+      }
+    });
     TrackPlayer.addEventListener(Event.PlaybackQueueEnded, async (event) => {
       await playFollowingSurah(event);
     });
