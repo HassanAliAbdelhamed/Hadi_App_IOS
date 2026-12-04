@@ -5,21 +5,23 @@ import {
   TouchableOpacity,
   StyleSheet,
   Image,
-  Dimensions,
+  useWindowDimensions,
+  Modal,
+  ScrollView,
   BackHandler,
 } from "react-native";
 import Slider from "@react-native-community/slider";
 import { Ionicons, SimpleLineIcons } from "@expo/vector-icons";
 import { useAudio } from "./audioContext";
 import { useNavigation } from "@react-navigation/native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
-const { width, height } = Dimensions.get("window");
-
-export default function MiniPlayer() {
+export default function MiniPlayer({ tabBarHeight = 65 }) {
 
   const navigate = useNavigation();
   const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const coverSize = Math.min(width - 48, height * 0.38, 420);
   const audioContext = useAudio();
 
   // Safely destructure with defaults
@@ -72,14 +74,16 @@ export default function MiniPlayer() {
       onPress={!isExpanded ? toggleExpand : undefined}
       style={[
         styles.container,
-        !isExpanded && { bottom: 65 + insets.bottom },
-        isExpanded && styles.expandedContainer,
+        !isExpanded && { bottom: tabBarHeight + insets.bottom },
       ]}
     >
       {isExpanded ? (
-        <View style={styles.fullContainer} className="h-full">
+        <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setIsExpanded(false)}>
+        <SafeAreaProvider>
+        <SafeAreaView style={styles.modalSurface}>
+        <ScrollView contentContainerStyle={styles.fullContainer}>
           {/* زر الرجوع */}
-          <TouchableOpacity style={styles.backButton} onPress={toggleExpand}>
+          <TouchableOpacity accessibilityLabel="إغلاق المشغل" accessibilityRole="button" style={styles.backButton} onPress={toggleExpand}>
             <SimpleLineIcons name="arrow-down" size={30} color="white" />
           </TouchableOpacity>
 
@@ -90,7 +94,7 @@ export default function MiniPlayer() {
           </View>
 
           {/* صورة الغلاف */}
-          <Image source={{ uri: image }} style={styles.fullCover} />
+          <Image source={{ uri: image }} style={[styles.fullCover, { width: coverSize, height: coverSize }]} />
 
           {/* شريط التمرير */}
           <Slider
@@ -104,24 +108,27 @@ export default function MiniPlayer() {
             thumbTintColor="#1DB954"
             // RTL support - reverse the slider direction
             inverted={true}
+            disabled={currentInfo.isLiveStream || duration <= 0}
+            accessibilityLabel="موضع التشغيل"
           />
 
           {/* الوقت */}
           <View style={styles.timeRow}>
             <Text style={styles.timeText}>{formatTime(position)}</Text>
-            <Text style={styles.timeText}>{formatTime(duration)}</Text>
+            <Text style={styles.timeText}>{currentInfo.isLiveStream ? 'مباشر' : formatTime(duration)}</Text>
           </View>
 
           {/* أزرار التحكم */}
           <View style={styles.buttonRow}>
 
-            <TouchableOpacity onPress={() => seekTo(position - 10)}>
+            <TouchableOpacity accessibilityLabel="رجوع عشر ثوانٍ" disabled={currentInfo.isLiveStream} onPress={() => seekTo(position - 10)}>
               <Ionicons name="play-forward" size={40} color="white" />
             </TouchableOpacity>
 
             <TouchableOpacity
               style={styles.playButton}
               onPress={togglePlayPause}
+              accessibilityLabel={isPlaying ? 'إيقاف مؤقت' : 'تشغيل'}
             >
               <Ionicons
                 name={isPlaying ? "pause" : "play"}
@@ -130,13 +137,16 @@ export default function MiniPlayer() {
               />
             </TouchableOpacity>
 
-            <TouchableOpacity onPress={() => seekTo(position + 10)}>
+            <TouchableOpacity accessibilityLabel="تقديم عشر ثوانٍ" disabled={currentInfo.isLiveStream} onPress={() => seekTo(position + 10)}>
               <Ionicons name="play-back" size={40} color="white" />
             </TouchableOpacity>
 
 
           </View>
-        </View>
+        </ScrollView>
+        </SafeAreaView>
+        </SafeAreaProvider>
+        </Modal>
       ) : (
         <View style={styles.miniContent} className="w-full">
 
@@ -177,22 +187,13 @@ export default function MiniPlayer() {
 const styles = StyleSheet.create({
   container: {
     position: "absolute",
-    bottom: 65,
-    width,
+    width: '100%',
     backgroundColor: "#1c1c1c",
     borderTopColor: "#333",
     borderTopWidth: 1,
     zIndex: 100,
   },
-  expandedContainer: {
-    position: "absolute",
-    bottom: 0,
-    right: 0,
-    width,
-    height,
-    backgroundColor: "#000",
-    zIndex: 1000,
-  },
+  modalSurface: { flex: 1, backgroundColor: '#27292f' },
 
   miniContent: {
     position: "relative",
@@ -227,7 +228,7 @@ const styles = StyleSheet.create({
     position: "absolute",
     width: 40,
     top: -25,
-    left: width / 2 - 25,
+    left: '45%',
     marginHorizontal: 8,
   },
   title: {
@@ -240,16 +241,15 @@ const styles = StyleSheet.create({
     padding: 8,
   },
   fullContainer: {
-    flex: 1,
-    height: "100%",
+    flexGrow: 1,
     backgroundColor: "#27292f",
     paddingHorizontal: 20,
-    paddingTop: 60,
+    paddingTop: 16,
+    paddingBottom: 32,
   },
   backButton: {
-    position: "absolute",
-    top: 40,
-    right: 20,
+    alignSelf: 'flex-end',
+    marginBottom: 8,
     zIndex: 10,
     backgroundColor: "#27292f",
     borderRadius: 30,
@@ -274,8 +274,6 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   fullCover: {
-    width: width - 40,
-    height: width - 40,
     borderRadius: 20,
     marginBottom: 30,
     alignSelf: "center",

@@ -6,6 +6,9 @@ import {
   TouchableOpacity,
   View,
   Alert,
+  Platform,
+  Share,
+  ScrollView,
 } from "react-native";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
@@ -93,35 +96,25 @@ export default function SettingsScreen() {
 
   const appVersion =
     Constants.expoConfig?.version || "1.0.0";
+  // Set extra.appStoreUrl when the App Store listing has been created.
+  const storeUrl = Platform.OS === 'ios'
+    ? Constants.expoConfig?.extra?.appStoreUrl
+    : 'https://play.google.com/store/apps/details?id=com.hassanali2.quranplus';
 
   const shareApp = async () => {
-    // يمكن استبدال الرابط برابط التطبيق على Google Play
-    const appUrl =
-      "https://play.google.com/store/apps/details?id=com.hassanali2.quranplus";
-
-    const message = `أنصحك بتجربة تطبيق هَدْي:\n${appUrl}`;
-
     try {
-      await Linking.openURL(
-        `whatsapp://send?text=${encodeURIComponent(message)}`
-      );
+      await Share.share({ message: `أنصحك بتجربة تطبيق هَدْي للاستماع إلى القرآن الكريم${storeUrl ? `:\n${storeUrl}` : '.'}` });
     } catch {
-      Alert.alert(
-        "مشاركة التطبيق",
-        "يمكنك مشاركة رابط التطبيق من خلال الرابط الموجود في متجر Google Play."
-      );
+      Alert.alert('مشاركة التطبيق', 'تعذرت المشاركة. حاول مرة أخرى.');
     }
   };
 
   const rateApp = async () => {
-    const playStoreUrl =
-      "https://play.google.com/store/apps/details?id=com.hassanali2.quranplus";
-
-    await openExternalUrl(playStoreUrl);
+    if (storeUrl) await openExternalUrl(storeUrl);
   };
 
   return (
-    <View style={styles.container}>
+    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
 
       {/* Header */}
       <View style={styles.header}>
@@ -165,11 +158,18 @@ export default function SettingsScreen() {
           onPress={shareApp}
         />
 
-        <SettingRow
+        {storeUrl && <SettingRow
           icon="star-outline"
           title="تقييم التطبيق"
-          subtitle="ساعدنا بتقييم التطبيق على Google Play"
+          subtitle={Platform.OS === 'ios' ? 'ساعدنا بتقييم التطبيق على App Store' : 'ساعدنا بتقييم التطبيق على Google Play'}
           onPress={rateApp}
+        />}
+
+        <SettingRow
+          icon="shield-checkmark-outline"
+          title="سياسة الخصوصية"
+          subtitle="كيف يتعامل التطبيق مع بياناتك"
+          onPress={() => navigation.navigate('PrivacyPolicy')}
         />
 
         <SettingRow
@@ -191,7 +191,7 @@ export default function SettingsScreen() {
         </Text>
       </View>
 
-    </View>
+    </ScrollView>
   );
 }
 
@@ -203,6 +203,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 30,
   },
+  content: { flexGrow: 1, paddingBottom: 30 },
 
   /* Header */
   header: {

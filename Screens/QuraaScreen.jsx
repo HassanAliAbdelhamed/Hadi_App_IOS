@@ -8,6 +8,7 @@ import Header from "../Components/Header";
 import NationalityFilter from "../Components/NationalityFilter";
 import { MaterialIcons } from "@expo/vector-icons";
 import OfflineState from "../Components/OfflineState";
+import useBottomContentInset from "../Components/useBottomContentInset";
 
 export default function HomeScreen() {
   const [quraa, setQuraa] = useState([]);
@@ -16,6 +17,7 @@ export default function HomeScreen() {
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const bottomContentInset = useBottomContentInset({ hasTabBar: true });
   const [error, setError] = useState(false);
   const [filterVisible, setFilterVisible] = useState(false);
 
@@ -74,7 +76,7 @@ export default function HomeScreen() {
   const selectedNationalityName = nationalities.find((item) => item.id === selectedNationality)?.title;
 
   return (
-    <SafeAreaView style={Styles.safeArea}>
+    <SafeAreaView edges={[]} style={Styles.safeArea}>
       <View style={Styles.container}>
         <Header />
 
@@ -123,7 +125,7 @@ export default function HomeScreen() {
             renderItem={renderQari}
             keyExtractor={keyExtractor}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshHandler} tintColor={AllColors.greenColor} />}
-            contentContainerStyle={Styles.listContainer}
+            contentContainerStyle={[Styles.listContainer, { paddingBottom: bottomContentInset }]}
             initialNumToRender={10}
             maxToRenderPerBatch={10}
             windowSize={5}

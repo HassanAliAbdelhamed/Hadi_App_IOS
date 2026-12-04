@@ -3,7 +3,7 @@ import 'react-native-reanimated';
 import React, { useEffect, useCallback, useState } from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
 import HomeScreen from './Screens/HomePage';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import QarePage from './Bracsh Screens/qarePage';
@@ -12,7 +12,7 @@ import RadioScreen from './Screens/radioScreen';
 import { AudioProvider } from './Components/audioContext';
 import MiniPlayer from './Components/MiniPlayer';
 import ErrorBoundary from './Components/ErrorBoundary';
-import { AppState, Linking, Platform, StatusBar, SafeAreaView, StyleSheet, View, I18nManager } from 'react-native';
+import { AppState, Linking, Platform, StatusBar, StyleSheet, View, I18nManager } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import QuraaScreen from './Screens/QuraaScreen';
 import FortuneWheelIcon from './Components/NavbarIcons/FortuneWheelIcon';
@@ -22,7 +22,7 @@ import SettingsScreen from './Screens/SettingsScreen';
 import PrivacyPolicyScreen from './Screens/PrivacyPolicyScreen';
 import NotificationSetupScreen from './Screens/NotificationSetupScreen';
 import NotificationTestPage from './Screens/NotificationTestPage';
-import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   configureNotificationListeners,
@@ -45,6 +45,19 @@ try {
   console.log('SplashScreen native module not available:', e.message);
 }
 
+// The root owns the top inset; the tab bar, MiniPlayer and stack screens own the bottom.
+// Screens must not re-apply these edges, or the gaps double up.
+const ROOT_SAFE_AREA_EDGES = ['top', 'left', 'right'];
+
+const TAB_BAR_HEIGHT = 65;
+
+// iOS swipe-back: allow the pop gesture from anywhere on the screen, not just the edge,
+// since stack screens hide the header (and its back button).
+const STACK_SCREEN_OPTIONS = {
+  gestureEnabled: true,
+  fullScreenGestureEnabled: true,
+};
+
 const Stack = createNativeStackNavigator();
 const Tabs = createBottomTabNavigator();
 
@@ -61,7 +74,7 @@ function TabBar() {
           borderColor: 'transparent',
           borderWidth: 1,
           backgroundColor: '#0d0d0d',
-          height: 65 + insets.bottom,
+          height: TAB_BAR_HEIGHT + insets.bottom,
           paddingBottom: 8 + insets.bottom,
         },
       }}
@@ -140,6 +153,15 @@ export default function App() {
   const [appReady, setAppReady] = useState(false);
   const [initialRoute, setInitialRoute] = useState('loading');
   const [updateRequired, setUpdateRequired] = useState(false);
+  const navigationRef = useNavigationContainerRef();
+  const [isTabBarVisible, setIsTabBarVisible] = useState(true);
+
+  // MiniPlayer lives outside the navigators, so track whether the tab bar is on screen.
+  const syncTabBarVisibility = useCallback(() => {
+    const rootState = navigationRef.getRootState();
+    const activeRoute = rootState?.routes?.[rootState.index ?? 0];
+    setIsTabBarVisible(activeRoute?.name === 'TabBar');
+  }, [navigationRef]);
   const splashHidden = React.useRef(false);
 
   const retryRequiredUpdate = async () => {
@@ -271,7 +293,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <ErrorBoundary>
-        <SafeAreaView style={styles.container}>
+        <SafeAreaView style={styles.container} edges={ROOT_SAFE_AREA_EDGES}>
           <StatusBar
             barStyle="light-content"
             backgroundColor="#1b1f23"
@@ -279,8 +301,15 @@ export default function App() {
           />
 
           <AudioProvider>
-            <NavigationContainer>
-              <Stack.Navigator initialRouteName={initialRoute === 'loading' ? 'NotificationSetup' : initialRoute}>
+            <NavigationContainer
+              ref={navigationRef}
+              onReady={syncTabBarVisibility}
+              onStateChange={syncTabBarVisibility}
+            >
+              <Stack.Navigator
+                initialRouteName={initialRoute === 'loading' ? 'NotificationSetup' : initialRoute}
+                screenOptions={STACK_SCREEN_OPTIONS}
+              >
                 <Stack.Screen
                   name="NotificationSetup"
                   component={NotificationSetupScreen}
@@ -318,7 +347,7 @@ export default function App() {
                 />
               </Stack.Navigator>
 
-              <MiniPlayer />
+              <MiniPlayer tabBarHeight={isTabBarVisible ? TAB_BAR_HEIGHT : 0} />
             </NavigationContainer>
           </AudioProvider>
         </SafeAreaView>

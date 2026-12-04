@@ -62,8 +62,9 @@ export async function canScheduleExactAlarms() {
   }
 
   try {
-    if (typeof Notifications.canScheduleExactNotificationsAsync === "function") {
-      return Boolean(await Notifications.canScheduleExactNotificationsAsync());
+    const checkExactAlarms = Reflect.get(Notifications, 'canScheduleExactNotificationsAsync');
+    if (typeof checkExactAlarms === "function") {
+      return Boolean(await checkExactAlarms());
     }
   } catch (error) {
     console.warn("Could not check exact alarm permission:", error);
@@ -121,6 +122,12 @@ async function hasMatchingDailyReminder(hour, minute) {
 }
 
 async function scheduleDailyReminderRequest(content, trigger) {
+  if (Platform.OS === 'ios') {
+    await Notifications.scheduleNotificationAsync({
+      identifier: DAILY_REMINDER_NOTIFICATION_ID, content, trigger,
+    });
+    return;
+  }
   try {
     await Notifications.scheduleNotificationAsync({
       identifier: DAILY_REMINDER_NOTIFICATION_ID,
@@ -166,8 +173,6 @@ export async function scheduleDailyReminder(
     return DAILY_REMINDER_NOTIFICATION_ID;
   }
 
-  await cancelDailyReminder();
-
   const content = {
     title: "تذكير يومي",
     body: message.trim() || DEFAULT_DAILY_REMINDER_MESSAGE,
@@ -182,7 +187,7 @@ export async function scheduleDailyReminder(
     type: Notifications.SchedulableTriggerInputTypes.DAILY,
     hour: normalizedHour,
     minute: normalizedMinute,
-    channelId: DAILY_REMINDER_CHANNEL_ID,
+    ...(Platform.OS === 'android' ? { channelId: DAILY_REMINDER_CHANNEL_ID } : {}),
   };
 
   await scheduleDailyReminderRequest(content, trigger);
@@ -240,14 +245,14 @@ export async function saveLocalDailyReminderSettings(notificationTime, message) 
   ).padStart(2, "0")}:00`;
   const normalizedMessage = String(message || "").trim() || DEFAULT_DAILY_REMINDER_MESSAGE;
 
+  await scheduleDailyReminder(parsedTime.hour, parsedTime.minute, normalizedMessage, {
+    force: true,
+  });
   await AsyncStorage.multiSet([
     [DAILY_NOTIFICATION_TIME_KEY, normalizedTime],
     [DAILY_NOTIFICATION_MESSAGE_KEY, normalizedMessage],
   ]);
   await setNotificationSetupComplete(true);
-  await scheduleDailyReminder(parsedTime.hour, parsedTime.minute, normalizedMessage, {
-    force: true,
-  });
 
   return { notificationTime: normalizedTime, message: normalizedMessage };
 }
@@ -476,7 +481,7 @@ export function configureNotificationListeners() {
     notification?.request?.content?.data?.source === LOCAL_DAILY_REMINDER_SOURCE;
 
   const receivedListener = Notifications.addNotificationReceivedListener(async (notification) => {
-    if (isLocalDailyReminder(notification)) {
+    if (Platform.OS === 'ios' || isLocalDailyReminder(notification)) {
       return;
     }
 
@@ -487,8 +492,8 @@ export function configureNotificationListeners() {
     }
   });
 
-  const responseListener = Notifications.addNotificationResponseReceivedListener(async (notification) => {
-    if (isLocalDailyReminder(notification)) {
+  const responseListener = Notifications.addNotificationResponseReceivedListener(async (response) => {
+    if (Platform.OS === 'ios' || isLocalDailyReminder(response.notification)) {
       return;
     }
 

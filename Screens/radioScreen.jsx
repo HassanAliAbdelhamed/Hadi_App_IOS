@@ -14,9 +14,11 @@ import AllColors from "../assets/Colors";
 import playTrack from "../Components/playTrack";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Header from "../Components/Header";
+import useBottomContentInset from "../Components/useBottomContentInset";
 
 export default function RadioScreen() {
   const [refreshing, setRefreshing] = useState(false);
+  const bottomContentInset = useBottomContentInset({ hasTabBar: true });
 
   const refreshHandler = useCallback(() => {
     setRefreshing(true);
@@ -51,7 +53,7 @@ export default function RadioScreen() {
   ), [handlePlay]);
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: AllColors.BlackBackgroundColor }}>
+    <SafeAreaView edges={[]} style={{ flex: 1, backgroundColor: AllColors.BlackBackgroundColor }}>
     <View style={Styles.container}>
       <Header title="الراديو" />
       <FlatList
@@ -59,7 +61,7 @@ export default function RadioScreen() {
         renderItem={renderCard}
         keyExtractor={(item) => item.id.toString()}
         numColumns={2}
-        contentContainerStyle={Styles.listContent}
+        contentContainerStyle={[Styles.listContent, { paddingBottom: bottomContentInset }]}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={refreshHandler} />
         }

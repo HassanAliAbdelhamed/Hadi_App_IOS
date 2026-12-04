@@ -17,42 +17,44 @@ import QuraaMostListened from "../Components/QuraaMostListened";
 import Header from "../Components/Header";
 import TodayRecitationCard from "../Components/TodayRecitationCard";
 import OfflineState from "../Components/OfflineState";
+import useBottomContentInset from "../Components/useBottomContentInset";
 
 const NATIONALITY_EGYPT_ID = 4;
 const NATIONALITY_SAUDI_ID = 1;
 const NATIONALITY_SUDAN_ID = 7;
-const NATIONALITY_PALESTINE_ID = 16;
 
 export default function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
+  const bottomContentInset = useBottomContentInset({ hasTabBar: true });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false); 
+  const [partialError, setPartialError] = useState(false);
 
   const [mostListenedQuraa, setmostListenedQuraa] = useState([]);
   const [egyptianQuraa, setEgyptianQuraa] = useState([]);
   const [saudiQuraa, setSaudiQuraa] = useState([]);
   const [sudaneseQuraa, setSudaneseQuraa] = useState([]);
-  const [palestinianQuraa, setPalestinianQuraa] = useState([]);
 
   const loadData = useCallback(async () => {
     setLoading(true);
     setError(false); 
+    setPartialError(false);
 
     try {
-      const [mostListenedQuraa,egyptians, saudis, sudanese, palestinians] = await Promise.all([
+      const results = await Promise.allSettled([
 
         getMostListenedQuraa(),
         getQuraaByNationality(NATIONALITY_EGYPT_ID),
         getQuraaByNationality(NATIONALITY_SAUDI_ID),
         getQuraaByNationality(NATIONALITY_SUDAN_ID),
-        getQuraaByNationality(NATIONALITY_PALESTINE_ID),
       ]);
-
-      setmostListenedQuraa(mostListenedQuraa);
-      setEgyptianQuraa(egyptians);
-      setSaudiQuraa(saudis);
-      setSudaneseQuraa(sudanese);
-      setPalestinianQuraa(palestinians);
+      const setters = [setmostListenedQuraa, setEgyptianQuraa, setSaudiQuraa, setSudaneseQuraa];
+      results.forEach((result, index) => {
+        if (result.status === 'fulfilled') setters[index](result.value);
+      });
+      const failed = results.filter(result => result.status === 'rejected').length;
+      setError(failed === results.length);
+      setPartialError(failed > 0 && failed < results.length);
     } catch (err) {
       console.error("Error fetching data:", err);
       setError(true);
@@ -80,9 +82,10 @@ export default function HomeScreen() {
   ), []);
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: AllColors.BlackBackgroundColor }}>
+    <SafeAreaView edges={[]} style={{ flex: 1, backgroundColor: AllColors.BlackBackgroundColor }}>
       <ScrollView
         style={Styles.container}
+        contentContainerStyle={{ paddingBottom: bottomContentInset }}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={refreshHandler} />
         }
@@ -98,6 +101,9 @@ export default function HomeScreen() {
           <OfflineState onRetry={loadData} message="تعذر الاتصال بالإنترنت" />
         ) : (
           <>
+            {partialError && <TouchableOpacity onPress={loadData}>
+              <Text style={Styles.statusText}>تعذر تحميل بعض الأقسام. اضغط لإعادة المحاولة.</Text>
+            </TouchableOpacity>}
             <TodayRecitationCard/>
             {mostListenedQuraa.length > 0 && (
               <View style={Styles.sectionContainer}>

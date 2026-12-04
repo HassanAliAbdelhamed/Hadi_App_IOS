@@ -1,9 +1,10 @@
 import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
 import React, { useEffect, useState } from "react";
-import { AntDesign, FontAwesome, MaterialIcons } from "@expo/vector-icons";
+import { FontAwesome, MaterialIcons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Colors from "../assets/Colors";
 import playTrack from "./playTrack";
+import { resolveSurahAudioUrl } from '../service/surahPlayback';
 
  function SwaraCard({
   cardInfo,
@@ -26,15 +27,7 @@ import playTrack from "./playTrack";
       }
     };
     checkFavorite();
-  }, []);
-
-  function convertToThreeDigitString(number) {
-    let numberString = number.toString();
-    while (numberString.length < 3) {
-      numberString = "0" + numberString;
-    }
-    return numberString;
-  }
+  }, [QareCard.id, cardInfo.id]);
 
   const handleToggleFavorite = async () => {
     const newValue = !isFavorite;
@@ -110,11 +103,7 @@ import playTrack from "./playTrack";
       <TouchableOpacity
         onPress={() => {
           const swaraId = cardInfo.id;
-          const audioSrc = cardInfo.audioUrl || (
-            currentRwayah?.link
-              ? `${currentRwayah.link}${convertToThreeDigitString(cardInfo.id)}.mp3`
-              : `${QareCard.Audiosource}${convertToThreeDigitString(cardInfo.id)}.mp3`
-          );
+          const audioSrc = resolveSurahAudioUrl(cardInfo, currentRwayah, QareCard);
           const image = QareCard.img;
           let SwaraTitle = cardInfo.title;
           let QareTitle = QareCard.title;
